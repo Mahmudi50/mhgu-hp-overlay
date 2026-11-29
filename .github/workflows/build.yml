@@ -1,0 +1,41 @@
+name: Build NRO
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hp-overlay
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Fexty12573/forge-rs
+          path: forge-rs
+
+      - name: Install ARM compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Install Rust nightly (+ rust-src)
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Install cargo-mhgu-forge
+        run: cargo install cargo-mhgu-forge
+
+      - name: Build plugin
+        working-directory: hp-overlay
+        run: cargo forge build --release
+
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: hp_overlay-nro
+          path: |
+            hp-overlay/*.nro
+            hp-overlay/hp_overlay.ini
