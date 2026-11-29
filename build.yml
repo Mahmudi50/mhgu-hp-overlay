@@ -1,0 +1,45 @@
+name: Build NRO
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The recomp loader reports Forge 1.5.1. The installed plugin was built
+        # with mhgu-forge 1.5.0 and asks for Forge 2.0.*, so try older crates.
+        forge: ["1.4.1", "1.4.0"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Install Rust nightly (+ rust-src)
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Install cargo-mhgu-forge
+        run: cargo install cargo-mhgu-forge
+
+      - name: Use published mhgu-forge ${{ matrix.forge }} instead of local path
+        run: |
+          rm -f Cargo.lock
+          sed -i 's|^mhgu-forge = .*|mhgu-forge = { version = "=${{ matrix.forge }}", features = ["imgui", "config"] }|' Cargo.toml
+          grep -n "mhgu-forge" Cargo.toml
+
+      - name: Build plugin
+        run: cargo forge build --release
+
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: hp_overlay-nro-forge-${{ matrix.forge }}
+          path: |
+            *.nro
+            hp_overlay.ini
